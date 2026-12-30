@@ -80,7 +80,7 @@ exit 2
 
 function __find_gits__ {
 _grep_arg='/.git/$'
-_git_array=( $(printf "%b\n" "${HOME}"/**/ | grep ${_grep_arg} | xargs dirname ) )
+_git_array=( $(printf "%b\n" "${HOME}"/**/ | grep -v backups | grep ${_grep_arg} | xargs dirname ) )
 }
 
 # Get the full status of the repos (-f|--full)
