@@ -30,11 +30,14 @@ Usage: ${_script_name} [OPTIONS]
 Description: Shows all git repositories residing in ${HOME}. When called without
 arguments, the script shows a summary of the repos (state, stash, commits).
 
+An icon [gits] will appear in the command prompt if it is set up in your .bashrc .
+
 Options:
     #-d, [--]d[ebug]	Enable debug mode (disabled for now)
     -f, [--]f[ull]	Show full report of repos
     -h, [--]h[elp]	Display this help message
     -l, [--]l[ist]	List repos (without status)
+    -m, [--]m[ute]	Toggle the icon on or off
     -o, [--]o[neline]	List repos by date of last commit, newest first
     -s, [--]s[tatus]	List repos with short status
   [-]u, [--]upd[ate]	Update repos from remote (git fetch)
@@ -47,6 +50,14 @@ Examples:
 EOF
 
 exit 2
+}
+
+# Install this script to $HOME/bin
+# Copy this function to $HOME/.bashrc and add $(__gits_icon__) to PS1
+function __gits_icon__ {
+	if [[ -x $HOME/bin/show-gits ]]; then
+		$HOME/bin/show-gits --icon
+	fi
 }
 
 
@@ -77,6 +88,11 @@ exit 2
 # Put license here
 
 #-----------------------------------
+
+_cache_path="${HOME}/.cache/show-gits-cache" && mkdir -p "${_cache_path}"
+_cache_file="${_cache_path}/show-gits.file"
+_cache_icon="${_cache_path}/show-gits.icon"
+_mute_icon="${_cache_path}/show-gits.mute"
 
 function __find_gits__ {
 _grep_arg='/.git/$'
@@ -221,6 +237,7 @@ function __z_dirty_state__ {
 				printf "%b" "${_dir}" | \
 					awk -v awk_state="${_state}" -v awk_stash="${_stash}" -v awk_commits="${_commits}" -F "${_sep}" \
 					'{print $1" " awk_state awk_stash awk_commits}'
+				printf "[gits]" > "${_cache_icon}"
 			fi
 		done
 	}
@@ -258,6 +275,10 @@ function __z_dirty_state__ {
 
 		if [[ -n "${_state_msg}" || -n "${_stash_msg}" || -n "${_commits_msg}" ]]; then
 			printf "%b" "${_script_name}: ${_state_msg}${_stash_msg}${_commits_msg}\n"
+		fi
+
+		if [[ -n "${_state_msg}" && -n "${_stash_msg}" && -n "${_commits_msg}" ]]; then
+			rm -f "${_cache_icon}"
 		fi
 	}
 
@@ -327,6 +348,22 @@ function __upgrade_repos__ {
 
 }
 
+function __mute_icon__ {
+	if [[ -e "${_mute_icon}" ]]; then
+		rm -f "${_mute_icon}"
+	else
+		touch "${_mute_icon}"
+	fi
+}
+
+function __gits_icon__ {
+	[[ -e "${_mute_icon}" ]] && return
+
+	if [[ -r "${_cache_icon}" ]]; then
+		cat "${_cache_icon}"
+	fi
+}
+
 # Source helper functions
 for _helper_file in functions colors git-prompt; do
 	if [[ ! -e "${HOME}"/."${_helper_file}".sh ]]; then
@@ -348,10 +385,12 @@ case "$1" in
 	(-h|?(--)h?(e?(l?(p))) ) __show_help__ ;;
 	(-s|?(--)s?(t?(a?(t?(u?(s))))) ) __full_list_short_status__ | __pager__ ;;
 	(-l|?(--)l?(i?(s?(t))) ) __list_repos__ | __pager__ ;;
+	(-m|?(--)m?(u?(t?(e))) ) __mute_icon__ ;;
 	(-f|?(--)f?(u?(l?(l))) )  __full_list_full_status__ | __pager__ ;;
 	(-o|?(--)o?(n?(e?(l?(i?(n?(e)))))) ) __log_oneline__ ;;
 	?(-)u|?(--)upd?(a?(t?(e))) ) __update_repos__ ;;
 	?(-)U|?(--)upg?(r?(a?(d?(e)))) ) __upgrade_repos__ ;;
+	(--icon) __gits_icon__ ;;
 	('') __z_dirty_state__ ;; # Default behavio[u]r
 	#('') __short_list_short_status__ ;; # Default behavio[u]r
 	(*)  printf "%b\n" "${_script_name}: Option \"${1:-}\" not recognized."  1>&2 ; __show_help__ ;;
